@@ -46,10 +46,18 @@
 
             <section class="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                 <h2 class="text-base font-semibold text-white">Реєстрація</h2>
-                <p class="mt-1 text-xs text-slate-400">Для нових клієнтів</p>
+                <p class="mt-1 text-xs text-slate-400">Для нових клієнтів. Після заявки код надсилається адміністрації сервісу.</p>
+
+                @if (session('registration_status'))
+                    <div class="mt-4 rounded-lg border border-emerald-800 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-200">
+                        {{ session('registration_status') }}
+                    </div>
+                @endif
 
                 <form method="POST" action="{{ route('register') }}" class="mt-4">
                     @csrf
+
+                    <x-input-error :messages="$errors->get('register')" class="mb-3" />
 
                     <div>
                         <x-input-label for="company_name" value="Назва компанії" class="text-slate-200" />
@@ -88,8 +96,9 @@
                         <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
                     </div>
 
-                    <div class="flex justify-end mt-5">
-                        <x-primary-button>Зареєструватися</x-primary-button>
+                    <div class="flex items-center justify-between mt-5">
+                        <a href="{{ route('register.confirm.show') }}" class="text-sm text-slate-300 underline hover:text-white">У мене вже є код</a>
+                        <x-primary-button>Надіслати заявку</x-primary-button>
                     </div>
                 </form>
             </section>
