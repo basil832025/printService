@@ -72,6 +72,32 @@ class PrintApiFlowTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_key_usage_label_and_revocation_visibility(): void
+    {
+        $key = PrintApiKey::where('key_type', 'site')->firstOrFail();
+        $this->assertStringContainsString('Не використовувався', $key->usageStatus());
+        $key->forceFill(['tracked_since_creation' => false])->save();
+        $this->assertStringContainsString('Немає даних', $key->usageStatus());
+        $this->withToken('invalid')->postJson('/api/print/v1/jobs', [])->assertUnauthorized();
+        $this->assertNull($key->fresh()->last_used_at);
+        $this->withToken('test-site')->postJson('/api/print/v1/jobs', [
+            'printer_selector' => 'Order', 'content_type' => 'text/plain', 'job_type' => 'raw', 'payload' => 'test',
+        ])->assertOk();
+        $this->assertStringContainsString('5 хв', $key->refresh()->usageStatus());
+        $path = '/api/print/v1/agents/next';
+        $this->withHeaders($this->signedHeaders('GET', $path, ''))->get($path)->assertOk();
+        $this->assertNotNull(PrintApiKey::where('key_type', 'agent')->firstOrFail()->last_used_at);
+        $this->flushHeaders();
+        $this->travel(8)->days();
+        $this->assertStringContainsString('7 днів тому', $key->usageStatus());
+        $this->actingAs(User::factory()->create(['tenant_id' => $key->tenant_id]))->withoutVite();
+        $this->patch(route('api-keys.label', $key), ['label' => 'Office A'])->assertRedirect();
+        $this->get(route('api-keys.index'))->assertOk()->assertSee('Office A');
+        $this->delete(route('api-keys.destroy', $key))->assertRedirect();
+        $this->get(route('api-keys.index'))->assertDontSee('Office A');
+        $this->get(route('api-keys.index', ['revoked' => 1]))->assertSee('Office A')->assertSee('Відкликано');
+    }
+
     public function test_it_creates_print_job(): void
     {
         $response = $this->postJson('/api/print/v1/jobs', [

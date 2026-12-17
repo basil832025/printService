@@ -73,6 +73,8 @@ class AuthenticateAgentSignature
         $request->attributes->set('print_api_key', $apiKey);
         $request->attributes->set('print_agent', $apiKey->agent);
 
+        $apiKey->recordUsage();
+
         return $next($request);
     }
 

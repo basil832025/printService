@@ -22,6 +22,7 @@ Route::middleware(['auth', 'tenant.access'])->group(function () {
     Route::get('/cabinet/api-keys', [ApiKeyController::class, 'index'])->name('api-keys.index');
     Route::post('/cabinet/api-keys', [ApiKeyController::class, 'store'])->name('api-keys.store');
     Route::post('/cabinet/api-keys/site', [ApiKeyController::class, 'storeSite'])->name('api-keys.store-site');
+    Route::patch('/cabinet/api-keys/{apiKey}/label', [ApiKeyController::class, 'updateLabel'])->name('api-keys.label');
     Route::patch('/cabinet/api-keys/{apiKey}/target', [ApiKeyController::class, 'updateTarget'])->name('api-keys.target');
     Route::delete('/cabinet/api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('api-keys.destroy');
 });

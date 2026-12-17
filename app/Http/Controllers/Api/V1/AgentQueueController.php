@@ -87,6 +87,7 @@ class AgentQueueController extends Controller
             'last_seen_at' => now(),
         ]);
 
+        $apiKey->recordUsage();
         if ((int) ($apiKey->agent_id ?? 0) !== (int) $agent->id) {
             $apiKey->update(['agent_id' => $agent->id]);
         }

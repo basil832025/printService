@@ -16,15 +16,16 @@ use Illuminate\Support\Str;
 
 class ApiKeyController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $tenantId = Auth::user()?->tenant_id;
 
         return view('portal.api-keys', [
             'agents' => PrintAgent::where('tenant_id', $tenantId)->orderBy('name')->get(),
-            'apiKeys' => PrintApiKey::query()->with(['agent', 'targetAgent'])->where('tenant_id', $tenantId)->latest('created_at')->get(),
-            'agentApiKeys' => PrintApiKey::query()->where('tenant_id', $tenantId)->where('key_type', 'agent')->latest('created_at')->get(),
-            'siteApiKeys' => PrintApiKey::query()->where('tenant_id', $tenantId)->where('key_type', 'site')->latest('created_at')->get(),
+            'showRevoked' => $request->boolean('revoked'),
+            'apiKeys' => PrintApiKey::with(['agent', 'targetAgent'])->where('tenant_id', $tenantId)
+                ->when(! $request->boolean('revoked'), fn ($query) => $query->whereNull('revoked_at'))
+                ->latest('created_at')->latest('id')->get(),
             'apiBaseUrl' => url('/api/print/v1'),
         ]);
     }
@@ -43,6 +44,7 @@ class ApiKeyController extends Controller
             'tenant_id' => $tenantId,
             'agent_id' => $agentId,
             'key_type' => 'agent',
+            'label' => $this->label($request),
             'key_prefix' => substr($plainKey, 0, 14),
             'key_hash' => hash('sha256', $plainKey),
             'scopes' => ['agent:poll', 'agent:ack', 'agent:fail', 'agent:heartbeat'],
@@ -79,6 +81,7 @@ class ApiKeyController extends Controller
             'agent_id' => null,
             'key_type' => 'site',
             'target_agent_id' => $this->target($request, $tenantId),
+            'label' => $this->label($request),
             'key_prefix' => substr($plainKey, 0, 14),
             'key_hash' => hash('sha256', $plainKey),
             'scopes' => ['site:jobs:create'],
@@ -86,6 +89,19 @@ class ApiKeyController extends Controller
         ]);
 
         return back()->with('new_site_api_key', $plainKey);
+    }
+
+    private function label(Request $request): ?string
+    {
+        return $request->validate(['label' => ['nullable', 'string', 'max:80']])['label'] ?? null;
+    }
+
+    public function updateLabel(Request $request, PrintApiKey $apiKey): RedirectResponse
+    {
+        abort_unless((int) $apiKey->tenant_id === (int) $request->user()->tenant_id, 403);
+        $apiKey->update(['label' => $this->label($request)]);
+
+        return back()->with('status', 'Назву ключа збережено.');
     }
 
     private function target(Request $request, int $tenantId): ?int

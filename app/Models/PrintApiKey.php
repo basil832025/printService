@@ -7,7 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class PrintApiKey extends Model
 {
+    // Existing keys have no reliable usage history before the migration.
+    protected $attributes = ['tracked_since_creation' => true];
+
     protected $fillable = [
+        'label',
         'tenant_id',
         'target_agent_id',
         'agent_id',
@@ -25,10 +29,37 @@ class PrintApiKey extends Model
     }
 
     protected $casts = [
+        'last_used_at' => 'datetime',
+        'tracked_since_creation' => 'boolean',
         'scopes' => 'array',
         'expires_at' => 'datetime',
         'revoked_at' => 'datetime',
     ];
+
+    public function recordUsage(): void
+    {
+        $now = now();
+        $cutoff = $now->copy()->subMinute();
+        if ($this->last_used_at?->gt($cutoff)) {
+            return;
+        }
+
+        static::whereKey($this->id)
+            ->where(fn ($query) => $query->whereNull('last_used_at')->orWhere('last_used_at', '<=', $cutoff))
+            ->update(['last_used_at' => $now]);
+    }
+
+    public function usageStatus(): string
+    {
+        return match (true) {
+            $this->revoked_at !== null => '🔴 Відкликано',
+            $this->expires_at?->isPast() === true => '🔴 Термін минув',
+            ! $this->last_used_at => $this->tracked_since_creation ? '⚪ Не використовувався' : '⚪ Немає даних',
+            $this->last_used_at->gte(now()->subMinutes(5)) => '🟢 За останні 5 хв',
+            $this->last_used_at->lt(now()->subDays(7)) => '🟡 Понад 7 днів тому',
+            default => '🔵 За останні 7 днів',
+        };
+    }
 
     public function tenant(): BelongsTo
     {

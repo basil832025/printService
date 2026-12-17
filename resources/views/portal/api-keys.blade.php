@@ -65,6 +65,8 @@
                     <div class="text-sm text-gray-600">
                         Згенеруємо одноразовий код активації для Windows Agent. Після введення в застосунок агент створиться автоматично на сервері.
                     </div>
+                    <input type="text" name="label" maxlength="80" class="rounded-md border-gray-300 text-sm"
+                           aria-label="Назва ключа" placeholder="Назва ключа (необов’язково)">
                     <div class="flex items-end">
                         <x-primary-button>Сгенерировать код активации</x-primary-button>
                     </div>
@@ -83,6 +85,8 @@
                         @include('portal.target-select', ['target' => null])
                         @error('target_agent_id') <p class="text-red-600">{{ $message }}</p> @enderror
                     </div>
+                    <input type="text" name="label" maxlength="80" class="rounded-md border-gray-300 text-sm"
+                           aria-label="Назва ключа" placeholder="Назва ключа (необов’язково)">
                     <div class="flex items-end">
                         <x-primary-button>Сгенерировать site API key</x-primary-button>
                     </div>
@@ -90,16 +94,26 @@
             </div>
 
             <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-                <div class="px-4 py-3 border-b border-gray-100 font-medium">Поточні ключі</div>
+                <div class="px-4 py-3 border-b border-gray-100">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-medium">Поточні ключі</h3>
+                        <a class="text-cyan-800 underline text-sm" href="{{ route('api-keys.index', $showRevoked ? [] : ['revoked' => 1]) }}">
+                            {{ $showRevoked ? 'Сховати відкликані' : 'Показати відкликані' }}
+                        </a>
+                    </div>
+                    <p class="mt-2 text-xs text-gray-600">Час за Києвом. Враховано авторизовані запити, зокрема перевірки черги. Час оновлюється раз на хвилину. Для старих ключів історія з’явиться після першого запиту.</p>
+                    @error('label') <p class="text-red-600">{{ $message }}</p> @enderror
+                </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full text-sm">
                         <thead class="bg-gray-50 text-gray-600">
                             <tr>
                                 <th class="px-4 py-2 text-left">Тип</th>
-                                <th class="px-4 py-2 text-left">Префикс</th>
+                                <th class="px-4 py-2 text-left">Назва та префікс</th>
                                 <th class="px-4 py-2 text-left">Агент друку</th>
-                                <th class="px-4 py-2 text-left">Статус</th>
-                                <th class="px-4 py-2 text-left">Истекает</th>
+                                <th class="px-4 py-2 text-left">Активність</th>
+                                <th class="px-4 py-2 text-left">Останній запит</th>
+                                <th class="px-4 py-2 text-left">Діє до</th>
                                 <th class="px-4 py-2 text-left"></th>
                             </tr>
                         </thead>
@@ -107,7 +121,19 @@
                             @forelse ($apiKeys as $key)
                                 <tr class="border-t border-gray-100">
                                     <td class="px-4 py-2">{{ $key->key_type ?? 'agent' }}</td>
-                                    <td class="px-4 py-2 font-mono text-xs">{{ $key->key_prefix }}***</td>
+                                    <td class="px-4 py-2">
+                                        <details>
+                                            <summary class="cursor-pointer text-cyan-800">{{ $key->label ?? 'Додати назву' }}</summary>
+                                            <form method="POST" action="{{ route('api-keys.label', $key) }}" class="mt-2">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input class="rounded-md border-gray-300 text-sm" name="label" aria-label="Назва ключа" maxlength="80" value="{{ $key->label }}">
+                                                <button class="text-cyan-800 underline" type="submit">Зберегти</button>
+                                            </form>
+                                        </details>
+                                        <div class="font-mono text-xs">{{ $key->key_prefix }}***</div>
+                                        <div class="text-xs text-gray-600 whitespace-nowrap">Створено {{ $key->created_at?->timezone('Europe/Kyiv')->format('d.m.Y H:i') ?? '—' }}</div>
+                                    </td>
                                     <td class="px-4 py-2">
                                         @if ($key->key_type === 'site' && ! $key->revoked_at)
                                             <form method="POST" action="{{ route('api-keys.target', $key) }}" class="flex items-center gap-2">
@@ -122,21 +148,22 @@
                                             {{ $key->agent?->name ?? '—' }}
                                         @endif
                                     </td>
-                                    <td class="px-4 py-2">{{ $key->revoked_at ? 'revoked' : 'active' }}</td>
-                                    <td class="px-4 py-2">{{ optional($key->expires_at)->format('Y-m-d H:i') ?? 'never' }}</td>
+                                    <td class="px-4 py-2">{{ $key->usageStatus() }}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap">{{ $key->last_used_at?->timezone('Europe/Kyiv')->format('d.m.Y H:i') ?? '—' }}</td>
+                                    <td class="px-4 py-2">{{ $key->expires_at?->timezone('Europe/Kyiv')->format('d.m.Y H:i') ?? 'Безстроково' }}</td>
                                     <td class="px-4 py-2 text-right">
                                         @if (! $key->revoked_at)
                                             <form method="POST" action="{{ route('api-keys.destroy', $key) }}">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button class="text-rose-600 hover:underline">Revoke</button>
+                                                <button class="text-rose-600 hover:underline" onclick="return confirm('Відкликати цей ключ? Він більше не зможе надсилати запити.')">Відкликати</button>
                                             </form>
                                         @endif
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td class="px-4 py-3 text-gray-500" colspan="6">Ключей пока нет.</td>
+                                    <td class="px-4 py-3 text-gray-500" colspan="7">Ключей пока нет.</td>
                                 </tr>
                             @endforelse
                         </tbody>

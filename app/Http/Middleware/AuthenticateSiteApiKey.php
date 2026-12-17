@@ -42,6 +42,8 @@ class AuthenticateSiteApiKey
         $request->attributes->set('print_api_key', $apiKey);
         $request->attributes->set('print_tenant', $apiKey->tenant);
 
+        $apiKey->recordUsage();
+
         return $next($request);
     }
 
