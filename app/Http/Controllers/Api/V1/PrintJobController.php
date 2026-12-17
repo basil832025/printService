@@ -42,6 +42,7 @@ class PrintJobController extends Controller
         if (! empty($data['idempotency_key'])) {
             $existing = PrintJob::query()
                 ->where('tenant_id', $tenant->id)
+                ->where('target_agent_id', $apiKey->target_agent_id)
                 ->where('idempotency_key', $data['idempotency_key'])
                 ->first();
 
@@ -56,6 +57,7 @@ class PrintJobController extends Controller
         $job = PrintJob::query()->create([
             'id' => (string) Str::uuid(),
             'tenant_id' => $tenant->id,
+            'target_agent_id' => $apiKey->target_agent_id,
             'printer_selector' => $data['printer_selector'],
             'job_type' => $data['job_type'],
             'content_type' => $data['content_type'],

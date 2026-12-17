@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\PrintAgent;
 use App\Models\PrintJob;
+use App\Models\PrintApiKey;
+use App\Models\PrintTenant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,7 +18,58 @@ class PrintApiFlowTest extends TestCase
     {
         parent::setUp();
 
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
         $this->seed(\Database\Seeders\PrintServiceBootstrapSeeder::class);
+        $this->withToken('test-site');
+        PrintApiKey::create([
+            'tenant_id' => PrintTenant::firstOrFail()->id, 'key_type' => 'site',
+            'key_prefix' => 'test-site', 'key_hash' => hash('sha256', 'test-site'),
+            'scopes' => ['site:jobs:create'],
+        ]);
+    }
+
+    public function test_site_key_routes_jobs_to_one_agent_and_preserves_pending_targets(): void
+    {
+        $first = PrintAgent::firstOrFail();
+        $second = PrintAgent::create(['name' => 'Second', 'machine_uid' => 'second', 'tenant_id' => $first->tenant_id]);
+        $user = User::factory()->create(['tenant_id' => $first->tenant_id]);
+        $this->actingAs($user)->withoutVite();
+        $this->post(route('api-keys.store-site'), ['target_agent_id' => $second->id])->assertSessionHas('new_site_api_key');
+        $this->withToken(session('new_site_api_key'));
+        $key = PrintApiKey::where('target_agent_id', $second->id)->firstOrFail();
+        $this->get(route('api-keys.index'))->assertOk()->assertSee('Second');
+        $payload = [
+            'printer_selector' => 'Order', 'job_type' => 'raw', 'content_type' => 'text/plain',
+            'payload' => 'test', 'idempotency_key' => 'same', 'target_agent_id' => $first->id,
+        ];
+        $job = $this->postJson('/api/print/v1/jobs', $payload)->assertOk()->json('job_id');
+        $this->patch(route('api-keys.target', $key), ['target_agent_id' => $first->id])->assertRedirect();
+        $path = '/api/print/v1/agents/next';
+        $this->withHeaders($this->signedHeaders('GET', $path, ''))->get($path)->assertOk()->assertJsonPath('job', null);
+        PrintJob::findOrFail($job)->update(['status' => 'retry_wait', 'next_retry_at' => now()->subMinute()]);
+        $this->get($path)->assertOk()->assertJsonPath('job', null);
+        $new = $this->postJson('/api/print/v1/jobs', $payload)->assertOk()->json('job_id');
+        $this->assertNotSame($job, $new);
+        $this->get($path)->assertOk()->assertJsonPath('job.job_id', $new);
+        $this->assertDatabaseHas('print_jobs', ['id' => $job, 'target_agent_id' => $second->id, 'status' => 'retry_wait']);
+        $this->get(route('jobs.index'))->assertOk()->assertSee('Second');
+        PrintApiKey::create([
+            'tenant_id' => $second->tenant_id, 'key_type' => 'agent', 'agent_id' => $second->id,
+            'key_prefix' => 'agent-two', 'key_hash' => hash('sha256', 'agent-two'),
+            'scopes' => ['agent:poll', 'agent:ack', 'agent:fail', 'agent:heartbeat'],
+        ]);
+        $this->withHeaders($this->signedHeaders('GET', $path, '', 'agent-two'))
+            ->get($path)->assertOk()->assertJsonPath('job.job_id', $job);
+    }
+
+    public function test_cannot_route_to_another_tenant(): void
+    {
+        $tenant = PrintTenant::create(['name' => 'Other', 'code' => 'other']);
+        $this->actingAs(User::factory()->create(['tenant_id' => $tenant->id]));
+        $this->post(route('api-keys.store-site'), ['target_agent_id' => PrintAgent::firstOrFail()->id])
+            ->assertSessionHasErrors('target_agent_id');
+        $this->patch(route('api-keys.target', PrintApiKey::where('key_type', 'site')->firstOrFail()), ['target_agent_id' => null])
+            ->assertForbidden();
     }
 
     public function test_it_creates_print_job(): void
@@ -213,9 +267,9 @@ class PrintApiFlowTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private function signedHeaders(string $method, string $path, string $body): array
+    private function signedHeaders(string $method, string $path, string $body, ?string $agentKey = null): array
     {
-        $agentKey = 'psk_local_dev_change_me';
+        $agentKey ??= (string) env('PRINT_AGENT_KEY', 'psk_local_dev_change_me');
         $timestamp = (string) now()->timestamp;
         $payloadHash = hash('sha256', $body);
         $nl = chr(10);

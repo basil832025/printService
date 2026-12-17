@@ -116,6 +116,9 @@ class AgentQueueController extends Controller
 
             $job = PrintJob::query()
                 ->where('tenant_id', $apiKey->tenant_id)
+                ->where(function ($query) use ($agent) {
+                    $query->whereNull('target_agent_id')->orWhere('target_agent_id', $agent->id);
+                })
                 ->where(function ($query) use ($now) {
                     $query->where('status', 'queued')
                         ->orWhere(function ($retry) use ($now) {

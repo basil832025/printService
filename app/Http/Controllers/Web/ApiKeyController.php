@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\PrintApiKey;
+use App\Models\PrintAgent;
+use Illuminate\Validation\Rule;
 use App\Models\PrintTenant;
 use App\Services\ActivationCodeService;
 use Illuminate\Contracts\View\View;
@@ -19,7 +21,8 @@ class ApiKeyController extends Controller
         $tenantId = Auth::user()?->tenant_id;
 
         return view('portal.api-keys', [
-            'apiKeys' => PrintApiKey::query()->where('tenant_id', $tenantId)->latest('created_at')->get(),
+            'agents' => PrintAgent::where('tenant_id', $tenantId)->orderBy('name')->get(),
+            'apiKeys' => PrintApiKey::query()->with(['agent', 'targetAgent'])->where('tenant_id', $tenantId)->latest('created_at')->get(),
             'agentApiKeys' => PrintApiKey::query()->where('tenant_id', $tenantId)->where('key_type', 'agent')->latest('created_at')->get(),
             'siteApiKeys' => PrintApiKey::query()->where('tenant_id', $tenantId)->where('key_type', 'site')->latest('created_at')->get(),
             'apiBaseUrl' => url('/api/print/v1'),
@@ -75,6 +78,7 @@ class ApiKeyController extends Controller
             'tenant_id' => $tenantId,
             'agent_id' => null,
             'key_type' => 'site',
+            'target_agent_id' => $this->target($request, $tenantId),
             'key_prefix' => substr($plainKey, 0, 14),
             'key_hash' => hash('sha256', $plainKey),
             'scopes' => ['site:jobs:create'],
@@ -82,6 +86,28 @@ class ApiKeyController extends Controller
         ]);
 
         return back()->with('new_site_api_key', $plainKey);
+    }
+
+    private function target(Request $request, int $tenantId): ?int
+    {
+        $data = $request->validate([
+            'target_agent_id' => [
+                'present', 'nullable', 'integer',
+                Rule::exists('print_agents', 'id')->where('tenant_id', $tenantId),
+            ],
+        ]);
+
+        return isset($data['target_agent_id']) ? (int) $data['target_agent_id'] : null;
+    }
+
+    public function updateTarget(Request $request, PrintApiKey $apiKey): RedirectResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        abort_unless((int) $apiKey->tenant_id === (int) $tenantId && $apiKey->key_type === 'site', 403);
+        abort_if($apiKey->revoked_at, 409);
+        $apiKey->update(['target_agent_id' => $this->target($request, $tenantId)]);
+
+        return back()->with('status', 'Маршрут оновлено. Зміни діють лише для нових завдань.');
     }
 
     public function destroy(PrintApiKey $apiKey): RedirectResponse

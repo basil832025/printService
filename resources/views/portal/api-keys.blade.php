@@ -76,7 +76,12 @@
                 <form method="POST" action="{{ route('api-keys.store-site') }}" class="grid grid-cols-1 gap-4">
                     @csrf
                     <div class="text-sm text-gray-600">
-                        Цей ключ використовується сайтами для створення jobs через Bearer авторизацію.
+                        Оберіть комп’ютер для друку. Якщо він офлайн, завдання чекатимуть на нього.
+                        Спільну чергу обслуговує будь-який агент вашого облікового запису.
+                    </div>
+                    <div>
+                        @include('portal.target-select', ['target' => null])
+                        @error('target_agent_id') <p class="text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div class="flex items-end">
                         <x-primary-button>Сгенерировать site API key</x-primary-button>
@@ -92,6 +97,7 @@
                             <tr>
                                 <th class="px-4 py-2 text-left">Тип</th>
                                 <th class="px-4 py-2 text-left">Префикс</th>
+                                <th class="px-4 py-2 text-left">Агент друку</th>
                                 <th class="px-4 py-2 text-left">Статус</th>
                                 <th class="px-4 py-2 text-left">Истекает</th>
                                 <th class="px-4 py-2 text-left"></th>
@@ -102,6 +108,20 @@
                                 <tr class="border-t border-gray-100">
                                     <td class="px-4 py-2">{{ $key->key_type ?? 'agent' }}</td>
                                     <td class="px-4 py-2 font-mono text-xs">{{ $key->key_prefix }}***</td>
+                                    <td class="px-4 py-2">
+                                        @if ($key->key_type === 'site' && ! $key->revoked_at)
+                                            <form method="POST" action="{{ route('api-keys.target', $key) }}" class="flex items-center gap-2">
+                                                @csrf
+                                                @method('PATCH')
+                                                @include('portal.target-select', ['target' => $key->target_agent_id])
+                                                <button class="text-cyan-800 underline" type="submit">Зберегти</button>
+                                            </form>
+                                        @elseif ($key->key_type === 'site')
+                                            {{ $key->targetAgent?->name ?? 'Спільна черга' }}
+                                        @else
+                                            {{ $key->agent?->name ?? '—' }}
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-2">{{ $key->revoked_at ? 'revoked' : 'active' }}</td>
                                     <td class="px-4 py-2">{{ optional($key->expires_at)->format('Y-m-d H:i') ?? 'never' }}</td>
                                     <td class="px-4 py-2 text-right">
@@ -116,7 +136,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td class="px-4 py-3 text-gray-500" colspan="5">Ключей пока нет.</td>
+                                    <td class="px-4 py-3 text-gray-500" colspan="6">Ключей пока нет.</td>
                                 </tr>
                             @endforelse
                         </tbody>

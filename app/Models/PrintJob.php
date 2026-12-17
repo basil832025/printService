@@ -17,6 +17,7 @@ class PrintJob extends Model
 
     protected $fillable = [
         'tenant_id',
+        'target_agent_id',
         'source_system',
         'printer_selector',
         'job_type',
@@ -34,6 +35,11 @@ class PrintJob extends Model
         'error_message',
         'printed_at',
     ];
+
+    public function targetAgent(): BelongsTo
+    {
+        return $this->belongsTo(PrintAgent::class, 'target_agent_id');
+    }
 
     protected $casts = [
         'reserved_until' => 'datetime',

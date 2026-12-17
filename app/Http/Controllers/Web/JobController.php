@@ -15,7 +15,7 @@ class JobController extends Controller
         $tenantId = Auth::user()?->tenant_id;
         $status = (string) $request->query('status', '');
 
-        $jobs = PrintJob::query()
+        $jobs = PrintJob::query()->with('targetAgent')
             ->where('tenant_id', $tenantId)
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->latest('created_at')

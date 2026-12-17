@@ -9,6 +9,7 @@ class PrintApiKey extends Model
 {
     protected $fillable = [
         'tenant_id',
+        'target_agent_id',
         'agent_id',
         'key_type',
         'key_prefix',
@@ -17,6 +18,11 @@ class PrintApiKey extends Model
         'expires_at',
         'revoked_at',
     ];
+
+    public function targetAgent(): BelongsTo
+    {
+        return $this->belongsTo(PrintAgent::class, 'target_agent_id');
+    }
 
     protected $casts = [
         'scopes' => 'array',
