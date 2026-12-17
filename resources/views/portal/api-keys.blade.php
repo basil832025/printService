@@ -113,6 +113,7 @@
                                 <th class="px-4 py-2 text-left">Агент друку</th>
                                 <th class="px-4 py-2 text-left">Активність</th>
                                 <th class="px-4 py-2 text-left">Останній запит</th>
+                                <th class="px-4 py-2 text-left">Завдання з початку обліку</th>
                                 <th class="px-4 py-2 text-left">Діє до</th>
                                 <th class="px-4 py-2 text-left"></th>
                             </tr>
@@ -150,6 +151,13 @@
                                     </td>
                                     <td class="px-4 py-2">{{ $key->usageStatus() }}</td>
                                     <td class="px-4 py-2 whitespace-nowrap">{{ $key->last_used_at?->timezone('Europe/Kyiv')->format('d.m.Y H:i') ?? '—' }}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap">
+                                        @if ($key->key_type === 'site')
+                                            Створено: {{ $key->created_jobs_count }}
+                                        @else
+                                            Надруковано: {{ $key->printed_jobs_count }}
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-2">{{ $key->expires_at?->timezone('Europe/Kyiv')->format('d.m.Y H:i') ?? 'Безстроково' }}</td>
                                     <td class="px-4 py-2 text-right">
                                         @if (! $key->revoked_at)
@@ -163,7 +171,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td class="px-4 py-3 text-gray-500" colspan="7">Ключей пока нет.</td>
+                                    <td class="px-4 py-3 text-gray-500" colspan="8">Ключей пока нет.</td>
                                 </tr>
                             @endforelse
                         </tbody>

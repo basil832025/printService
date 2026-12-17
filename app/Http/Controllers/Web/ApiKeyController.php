@@ -23,7 +23,9 @@ class ApiKeyController extends Controller
         return view('portal.api-keys', [
             'agents' => PrintAgent::where('tenant_id', $tenantId)->orderBy('name')->get(),
             'showRevoked' => $request->boolean('revoked'),
-            'apiKeys' => PrintApiKey::with(['agent', 'targetAgent'])->where('tenant_id', $tenantId)
+            'apiKeys' => PrintApiKey::with(['agent', 'targetAgent'])
+                ->withCount(['createdJobs', 'printedJobs'])
+                ->where('tenant_id', $tenantId)
                 ->when(! $request->boolean('revoked'), fn ($query) => $query->whereNull('revoked_at'))
                 ->latest('created_at')->latest('id')->get(),
             'apiBaseUrl' => url('/api/print/v1'),

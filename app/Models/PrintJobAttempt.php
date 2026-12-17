@@ -12,6 +12,7 @@ class PrintJobAttempt extends Model
     protected $fillable = [
         'job_id',
         'agent_id',
+        'agent_api_key_id',
         'status',
         'error_code',
         'error_message',

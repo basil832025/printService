@@ -57,6 +57,7 @@ class PrintJobController extends Controller
         $job = PrintJob::query()->create([
             'id' => (string) Str::uuid(),
             'tenant_id' => $tenant->id,
+            'site_api_key_id' => $apiKey->id,
             'target_agent_id' => $apiKey->target_agent_id,
             'printer_selector' => $data['printer_selector'],
             'job_type' => $data['job_type'],

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Model;
 
 class PrintApiKey extends Model
@@ -35,6 +36,16 @@ class PrintApiKey extends Model
         'expires_at' => 'datetime',
         'revoked_at' => 'datetime',
     ];
+
+    public function createdJobs(): HasMany
+    {
+        return $this->hasMany(PrintJob::class, 'site_api_key_id');
+    }
+
+    public function printedJobs(): HasMany
+    {
+        return $this->hasMany(PrintJob::class, 'agent_api_key_id')->where('status', 'printed');
+    }
 
     public function recordUsage(): void
     {

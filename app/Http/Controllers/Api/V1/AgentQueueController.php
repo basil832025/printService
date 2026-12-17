@@ -140,6 +140,7 @@ class AgentQueueController extends Controller
 
             $job->status = 'reserved';
             $job->reserved_by_agent_id = $agent->id;
+            $job->agent_api_key_id = $apiKey->id;
             $job->reserved_until = now()->addSeconds(60);
             $job->save();
 
@@ -188,6 +189,7 @@ class AgentQueueController extends Controller
         PrintJobAttempt::query()->create([
             'job_id' => $job->id,
             'agent_id' => $agent->id,
+            'agent_api_key_id' => $job->agent_api_key_id,
             'status' => 'success',
             'created_at' => now(),
         ]);
@@ -237,6 +239,7 @@ class AgentQueueController extends Controller
         PrintJobAttempt::query()->create([
             'job_id' => $job->id,
             'agent_id' => $agent->id,
+            'agent_api_key_id' => $job->agent_api_key_id,
             'status' => 'fail',
             'error_code' => $data['error_code'],
             'error_message' => $data['error_message'],

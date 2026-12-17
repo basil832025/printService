@@ -178,6 +178,14 @@ class PrintApiFlowTest extends TestCase
             'id' => $jobId,
             'status' => 'printed',
         ]);
+        $job = PrintJob::findOrFail($jobId);
+        $this->assertSame('test-site', $job->siteKey->key_prefix);
+        $this->assertSame($agent->id, $job->agentKey->agent_id);
+        $this->assertSame($job->agent_api_key_id, $job->attempts()->firstOrFail()->agent_api_key_id);
+        $this->flushHeaders();
+        $this->actingAs(User::factory()->create(['tenant_id' => $agent->tenant_id]))->withoutVite();
+        $this->get(route('jobs.index'))->assertOk()->assertSee('test-site***')->assertSee($job->agentKey->key_prefix.'***');
+        $this->get(route('api-keys.index'))->assertOk()->assertSee('Створено: 1')->assertSee('Надруковано: 1');
     }
 
     public function test_agent_can_fail_job_and_schedule_retry(): void
@@ -306,6 +314,9 @@ class PrintApiFlowTest extends TestCase
 
         $final = PrintJob::query()->findOrFail($jobId);
         $this->assertSame(5, $final->attempts_count);
+        $this->assertSame(0, $final->agentKey->printedJobs()->count());
+        $this->assertSame(1, $final->siteKey->createdJobs()->count());
+        $this->assertSame(5, $final->attempts()->where('agent_api_key_id', $final->agent_api_key_id)->count());
         $this->assertSame('failed', $final->status);
     }
 

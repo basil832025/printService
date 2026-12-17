@@ -17,6 +17,8 @@ class PrintJob extends Model
 
     protected $fillable = [
         'tenant_id',
+        'site_api_key_id',
+        'agent_api_key_id',
         'target_agent_id',
         'source_system',
         'printer_selector',
@@ -35,6 +37,16 @@ class PrintJob extends Model
         'error_message',
         'printed_at',
     ];
+
+    public function siteKey(): BelongsTo
+    {
+        return $this->belongsTo(PrintApiKey::class, 'site_api_key_id');
+    }
+
+    public function agentKey(): BelongsTo
+    {
+        return $this->belongsTo(PrintApiKey::class, 'agent_api_key_id');
+    }
 
     public function targetAgent(): BelongsTo
     {

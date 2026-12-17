@@ -27,7 +27,9 @@
                             <tr>
                                 <th class="px-4 py-2 text-left">ID</th>
                                 <th class="px-4 py-2 text-left">Принтер</th>
-                                <th class="px-4 py-2 text-left">Цільовий агент</th>
+                                <th class="px-4 py-2 text-left">Черга / виконавець</th>
+                                <th class="px-4 py-2 text-left">Site API Key</th>
+                                <th class="px-4 py-2 text-left">Agent Key</th>
                                 <th class="px-4 py-2 text-left">Тип</th>
                                 <th class="px-4 py-2 text-left">Статус</th>
                                 <th class="px-4 py-2 text-left">Спроби</th>
@@ -39,7 +41,22 @@
                                 <tr class="border-t border-gray-100">
                                     <td class="px-4 py-2 font-mono text-xs">{{ $job->id }}</td>
                                     <td class="px-4 py-2">{{ $job->printer_selector }}</td>
-                                    <td class="px-4 py-2">{{ $job->targetAgent?->name ?? 'Спільна черга' }}</td>
+                                    <td class="px-4 py-2">
+                                        {{ $job->targetAgent?->name ?? 'Спільна черга' }}
+                                        @if ($job->reservedByAgent || $job->agentKey?->agent)
+                                            <div class="text-xs text-gray-600">Отримав: {{ $job->reservedByAgent?->name ?? $job->agentKey->agent->name }}</div>
+                                        @endif
+                                    </td>
+                                    @foreach ([$job->siteKey, $job->agentKey] as $key)
+                                        <td class="px-4 py-2">
+                                            @if ($key)
+                                                {{ $key->label }}
+                                                <div class="font-mono text-xs">{{ $key->key_prefix }}***</div>
+                                            @else
+                                                —
+                                            @endif
+                                        </td>
+                                    @endforeach
                                     <td class="px-4 py-2">{{ $job->content_type }}</td>
                                     <td class="px-4 py-2">{{ $job->status }}</td>
                                     <td class="px-4 py-2">{{ $job->attempts_count }}</td>
@@ -47,7 +64,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td class="px-4 py-3 text-gray-500" colspan="7">Заданий пока нет.</td>
+                                    <td class="px-4 py-3 text-gray-500" colspan="9">Заданий пока нет.</td>
                                 </tr>
                             @endforelse
                         </tbody>
