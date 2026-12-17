@@ -25,7 +25,7 @@
                                     <td class="px-4 py-2 font-mono text-xs">{{ $agent->machine_uid }}</td>
                                     <td class="px-4 py-2">{{ $agent->os_info ?? '-' }}</td>
                                     <td class="px-4 py-2">{{ $agent->version ?? '-' }}</td>
-                                    <td class="px-4 py-2">{{ $agent->status }}</td>
+                                    <td class="px-4 py-2">{{ $agent->connectionStatus() }}</td>
                                     <td class="px-4 py-2">{{ optional($agent->last_seen_at)->diffForHumans() ?? 'never' }}</td>
                                 </tr>
                             @empty

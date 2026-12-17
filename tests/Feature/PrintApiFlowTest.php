@@ -98,6 +98,25 @@ class PrintApiFlowTest extends TestCase
         $this->get(route('api-keys.index', ['revoked' => 1]))->assertSee('Office A')->assertSee('Відкликано');
     }
 
+    public function test_empty_poll_identifies_only_the_signing_legacy_key_and_refreshes_agent_contact(): void
+    {
+        $key = PrintApiKey::where('key_type', 'agent')->firstOrFail();
+        $key->forceFill(['tracked_since_creation' => false])->save();
+        $other = $key->replicate();
+        $other->key_hash = hash('sha256', 'unused');
+        $other->save();
+        $agent = $key->agent;
+        $agent->update(['status' => 'online', 'last_seen_at' => now()->subHours(4)]);
+        $this->assertSame('offline', $agent->connectionStatus());
+        $path = '/api/print/v1/agents/next';
+        $this->withHeaders($this->signedHeaders('GET', $path, ''))->get($path)->assertOk()->assertJsonPath('job', null);
+        $this->assertNotNull($key->fresh()->last_used_at);
+        $this->assertNull($other->fresh()->last_used_at);
+        $this->assertSame('online', $agent->refresh()->connectionStatus());
+        $this->travel(6)->minutes();
+        $this->assertSame('offline', $agent->connectionStatus());
+    }
+
     public function test_it_creates_print_job(): void
     {
         $response = $this->postJson('/api/print/v1/jobs', [

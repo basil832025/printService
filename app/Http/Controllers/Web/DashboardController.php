@@ -20,7 +20,7 @@ class DashboardController extends Controller
             'queued' => PrintJob::query()->where('tenant_id', $tenantId)->whereIn('status', ['queued', 'reserved', 'retry_wait'])->count(),
             'printed' => PrintJob::query()->where('tenant_id', $tenantId)->where('status', 'printed')->count(),
             'failed' => PrintJob::query()->where('tenant_id', $tenantId)->where('status', 'failed')->count(),
-            'agents_online' => PrintAgent::query()->where('tenant_id', $tenantId)->where('status', 'online')->count(),
+            'agents_online' => PrintAgent::query()->where('tenant_id', $tenantId)->where('last_seen_at', '>=', now()->subMinutes(PrintAgent::ONLINE_MINUTES))->count(),
         ];
 
         $recentJobs = PrintJob::query()

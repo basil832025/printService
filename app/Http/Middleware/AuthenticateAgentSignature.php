@@ -74,6 +74,7 @@ class AuthenticateAgentSignature
         $request->attributes->set('print_agent', $apiKey->agent);
 
         $apiKey->recordUsage();
+        $apiKey->agent?->recordContact();
 
         return $next($request);
     }
