@@ -8,13 +8,33 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('print_jobs', function (Blueprint $table) {
-            $table->foreignId('site_api_key_id')->nullable()->constrained('print_api_keys')->nullOnDelete();
-            $table->foreignId('agent_api_key_id')->nullable()->constrained('print_api_keys')->nullOnDelete();
-        });
-        Schema::table('print_job_attempts', function (Blueprint $table) {
-            $table->foreignId('agent_api_key_id')->nullable()->constrained('print_api_keys')->nullOnDelete();
-        });
+        // MySQL can commit individual ALTER statements before the migration fails.
+        $this->ensureKey('print_jobs', 'site_api_key_id');
+        $this->ensureKey('print_jobs', 'agent_api_key_id');
+        $this->ensureKey('print_job_attempts', 'agent_api_key_id');
+    }
+
+    private function ensureKey(string $table, string $column): void
+    {
+        if (! Schema::hasColumn($table, $column)) {
+            Schema::table($table, fn (Blueprint $blueprint) => $blueprint->foreignId($column)->nullable());
+        }
+
+        foreach (Schema::getForeignKeys($table) as $key) {
+            if ($key['columns'] !== [$column]) {
+                continue;
+            }
+
+            if ($key['foreign_table'] !== 'print_api_keys' || $key['foreign_columns'] !== ['id']
+                || strtolower($key['on_delete']) !== 'set null') {
+                throw new RuntimeException("Unexpected foreign key on {$table}.{$column}");
+            }
+
+            return;
+        }
+
+        Schema::table($table, fn (Blueprint $blueprint) =>
+            $blueprint->foreign($column)->references('id')->on('print_api_keys')->nullOnDelete());
     }
 
     public function down(): void
